@@ -40,6 +40,48 @@ jobs:
             gradle wrapper
           fi
 
+      - name: Fix Kotlin Code
+        run: |
+          python3 -c "
+          import glob
+
+          def fix_file(filepath):
+              with open(filepath, 'r') as f:
+                  lines = f.read().splitlines()
+              print(f'=== Processing {filepath} ===')
+              out = []
+              i = 0
+              n = len(lines)
+              while i < n:
+                  line = lines[i]
+                  out.append(line)
+                  if ('when (' in line or 'when(' in line or 'when ' in line) and '{' in line:
+                      brace_count = line.count('{') - line.count('}')
+                      j = i + 1
+                      block_lines = [line]
+                      while j < n and brace_count > 0:
+                          b_in_line = lines[j].count('{') - lines[j].count('}')
+                          block_lines.append(lines[j])
+                          if brace_count + b_in_line == 0:
+                              has_else = any('else' in l or 'LOCAL' in l for l in block_lines)
+                              if not has_else:
+                                  out.append('        else -> \"\"')
+                              out.append(lines[j])
+                              break
+                          brace_count += b_in_line
+                          out.append(lines[j])
+                          j += 1
+                      i = j
+                  else:
+                      i += 1
+              with open(filepath, 'w') as f:
+                  f.write('\n'.join(out) + '\n')
+              print(f'Done processing {filepath}')
+
+          for fpath in glob.glob('**/*.kt', recursive=True):
+              fix_file(fpath)
+          "
+
       - name: Build APK
         run: |
           chmod +x gradlew

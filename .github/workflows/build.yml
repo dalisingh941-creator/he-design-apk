@@ -1,17 +1,41 @@
 name: Build APK
+
 on:
   push:
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - uses: actions/checkout@v4
+
+      - name: Unzip project zip if uploaded
+        run: |
+          shopt -s nullglob
+          zips=(*.zip)
+          if [ ${#zips[@]} -gt 0 ]; then
+            echo "Unzipping ${zips[0]}..."
+            unzip -o "${zips[0]}"
+            if [ ! -f gradlew ]; then
+              DIR=$(find . -name gradlew -maxdepth 3 | head -n 1 | xargs dirname)
+              if [ -n "$DIR" ] && [ "$DIR" != "." ]; then
+                cp -rn "$DIR"/* . || true
+              fi
+            fi
+          fi
+
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
-      - run: chmod +x gradlew && ./gradlew assembleDebug
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
       - uses: actions/upload-artifact@v4
         with:
           name: app-debug

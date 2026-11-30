@@ -13,30 +13,40 @@ jobs:
 
       - name: Unzip project zip if uploaded
         run: |
-          shopt -s nullglob
+          shopt -s dotglob nullglob
           zips=(*.zip)
           if [ ${#zips[@]} -gt 0 ]; then
             echo "Unzipping ${zips[0]}..."
             unzip -o "${zips[0]}"
             if [ ! -f gradlew ]; then
-              DIR=$(find . -name gradlew -maxdepth 3 | head -n 1 | xargs dirname)
+              DIR=$(find . -maxdepth 3 -name gradlew -exec dirname {} \; | head -n 1)
               if [ -n "$DIR" ] && [ "$DIR" != "." ]; then
                 cp -rn "$DIR"/* . || true
+                cp -rn "$DIR"/.* . || true
               fi
             fi
           fi
 
-      - uses: actions/setup-java@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
+          distribution: 'zulu'
           java-version: '17'
+
+      - name: Ensure Gradle Wrapper
+        run: |
+          if [ ! -f gradle/wrapper/gradle-wrapper.jar ]; then
+            echo "Generating Gradle Wrapper..."
+            gradle wrapper
+          fi
 
       - name: Build APK
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: app-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/*.apk
